@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <!--
+    If you are serving your web app in a path other than the root, change the
+    href value below to reflect the base path you are serving from.
+
+    The path provided below has to start and end with a slash "/" in order for
+    it to work correctly.
+
+    For more details:
+    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
+
+    This is a placeholder for base href that will be replaced by the value of
+    the `--base-href` argument provided to `flutter build`.
+  -->
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="oil-pnl-deploy-id" content="__DEPLOY_ID__">
+  <meta
+    name="description"
+    content="Oil P&L Calculator for oil profit and loss calculations with settings, history, and English or Gujarati support."
+  >
+  <meta name="theme-color" content="#123524">
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Oil P&L Calculator">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>Oil P&amp;L Calculator</title>
+  <link rel="manifest" href="manifest.json?v=__DEPLOY_ID__">
+</head>
+<body>
+  <script>
+    (function () {
+      var VERSION_KEY = 'oil_pnl_deploy_id';
+      var EMBEDDED_DEPLOY = '__DEPLOY_ID__';
+
+      function clearAppCaches() {
+        var tasks = [];
+        if ('serviceWorker' in navigator) {
+          tasks.push(
+            navigator.serviceWorker.getRegistrations().then(function (regs) {
+              return Promise.all(regs.map(function (reg) {
+                return reg.unregister();
+              }));
+            })
+          );
+        }
+        if ('caches' in window) {
+          tasks.push(
+            caches.keys().then(function (keys) {
+              return Promise.all(keys.map(function (key) {
+                return caches.delete(key);
+              }));
+            })
+          );
+        }
+        return Promise.all(tasks);
+      }
+
+      function fetchDeployInfo() {
+        return fetch('/version.json?_=' + Date.now(), {
+          cache: 'no-store',
+          headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache' },
+        }).then(function (response) {
+          if (!response.ok) {
+            throw new Error('Failed to fetch version.json');
+          }
+          return response.json();
+        });
+      }
+
+      function deployIdFromInfo(data) {
+        if (data.deploy_id) {
+          return String(data.deploy_id);
+        }
+        return String(data.version) + '+' + String(data.build_number);
+      }
+
+      function urlHasDeploy(deployId) {
+        var params = new URLSearchParams(window.location.search);
+        return params.get('d') === deployId;
+      }
+
+      function navigateToDeploy(deployId) {
+        var params = new URLSearchParams(window.location.search);
+        params.set('d', deployId);
+        var query = params.toString();
+        var target = window.location.pathname + '?' + query + window.location.hash;
+        window.location.replace(target);
+      }
+
+      function startFlutterApp(deployId) {
+        var script = document.createElement('script');
+        script.src = 'flutter_bootstrap.js?_=' + encodeURIComponent(deployId);
+        script.async = true;
+        document.body.appendChild(script);
+      }
+
+      function ensureLatest() {
+        fetchDeployInfo()
+          .then(function (info) {
+            var remoteId = deployIdFromInfo(info);
+            var localId = localStorage.getItem(VERSION_KEY);
+            var deployChanged = localId && localId !== remoteId;
+            var embeddedMismatch = EMBEDDED_DEPLOY &&
+              EMBEDDED_DEPLOY.indexOf('__') !== 0 &&
+              EMBEDDED_DEPLOY !== remoteId;
+
+            localStorage.setItem(VERSION_KEY, remoteId);
+
+            if ((deployChanged || embeddedMismatch) && !urlHasDeploy(remoteId)) {
+              return clearAppCaches().then(function () {
+                navigateToDeploy(remoteId);
+              });
+            }
+
+            if (!localId) {
+              localStorage.setItem(VERSION_KEY, remoteId);
+            }
+
+            return clearAppCaches().then(function () {
+              return remoteId;
+            });
+          })
+          .catch(function (error) {
+            console.warn('Update check failed, loading app anyway:', error);
+            var fallback = document.querySelector('meta[name="oil-pnl-deploy-id"]');
+            var metaId = fallback ? fallback.getAttribute('content') : '';
+            if (metaId && metaId.indexOf('__') !== 0) {
+              return metaId;
+            }
+            return localStorage.getItem(VERSION_KEY) || String(Date.now());
+          })
+          .then(function (deployId) {
+            if (deployId) {
+              startFlutterApp(deployId);
+            }
+          });
+      }
+
+      ensureLatest();
+    })();
+  </script>
+</body>
+</html>
